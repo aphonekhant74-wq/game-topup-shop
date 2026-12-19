@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Top-Up Shop</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #151c2c;
+      --card-2: #1e293b;
+      --accent: #facc15;
+      --green: #22c55e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #283548;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: #090d16ee; backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+    .logo-box {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--accent); color: #111827;
+      display: grid; place-items: center; font-weight: 900;
+    }
+    .pills { display: flex; gap: 8px; align-items: center; }
+    .pill {
+      background: var(--card-2); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .container { padding: 14px; }
+    .banner {
+      border-radius: 16px; padding: 16px;
+      background: linear-gradient(135deg, #1d2b53, #3b1d5e);
+      border: 1px solid #6366f155; margin-bottom: 12px;
+    }
+    .banner h3 { margin: 0 0 6px; font-size: 17px; }
+    .banner p { margin: 0; font-size: 13px; color: #e2e8f0; }
+    .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .btn {
+      border: none; border-radius: 10px; padding: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-dark { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .section-title { font-size: 14px; font-weight: 800; letter-spacing: .4px; margin: 14px 0 8px; color: #e2e8f0; }
+    .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .game-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; cursor: pointer; transition: .15s;
+    }
+    .game-card:hover { border-color: var(--accent); }
+    .game-badge { display: inline-block; font-size: 11px; color: var(--accent); font-weight: 700; margin-top: 4px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .chip {
+      white-space: nowrap; padding: 7px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #111827; border-color: var(--accent); }
+    .pkg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .pkg-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px; cursor: pointer;
+    }
+    .pkg-card.active { border-color: var(--green); background: #14532d33; }
+    .instant { font-size: 10px; background: #ef444426; color: #f87171; padding: 2px 6px; border-radius: 6px; font-weight: 700; }
+    .price { margin-top: 8px; font-weight: 800; color: var(--accent); font-size: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; }
+    input, select {
+      width: 100%; padding: 10px; margin-top: 8px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    }
+    .order-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 8px; background: var(--bg); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .status { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
+    .pending { background: #eab30833; color: #facc15; }
+    .completed { background: #22c55e33; color: #4ade80; }
+    .rejected { background: #ef444433; color: #f87171; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: #090d16; border-top: 1px solid var(--border); padding: 6px 0;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700; padding: 6px; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .hidden { display: none; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: #000000aa; z-index: 50;
+      display: none; place-items: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo-box">GT</div>
+      <span>Game Top-Up</span>
+    </div>
+    <div class="pills">
+      <div class="pill">0 ကျပ် +</div>
+      <div class="pill">MMK</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- SHOP TAB -->
+    <div id="viewShop">
+      <div class="banner">
+        <h3>Instant Game Top-Up Shop</h3>
+        <p>KBZPay / WavePay ဖြင့် မြန်ဆန်စွာ ဝယ်ယူနိုင်ပါသည်။ ငွေလွှဲပြီး receipt တင်ပေးပါ။</p>
+      </div>
+
+      <div class="quick-actions">
+        <button class="btn btn-green" onclick="openNoticeModal()">ငွေဖြည့်နည်း / QR</button>
+        <button class="btn btn-dark" onclick="switchNav('orders')">ဝယ်ယူပြီးများ</button>
+      </div>
+
+      <div class="section-title">OUR PRODUCTS</div>
+      <div class="games-grid" id="gamesGrid"></div>
+
+      <div id="packageSection" class="card hidden">
+        <div class="row">
+          <h3 id="selectedGameTitle" style="margin:0;">Packages</h3>
+          <button class="btn btn-dark" style="padding:6px 10px;font-size:12px;" onclick="clearSelectedGame()">All</button>
+        </div>
+
+        <div class="chips" id="regionChips" style="margin-top:10px;">
+          <button class="chip active" data-region="ALL">All</button>
+          <button class="chip" data-region="Global">Global</button>
+          <button class="chip" data-region="Myanmar">Myanmar</button>
+        </div>
+
+        <div class="pkg-grid" id="packagesGrid"></div>
+
+        <form id="orderForm" style="margin-top:14px;">
+          <div class="section-title" style="margin-top:0;">Order တင်ရန်</div>
+          <input id="playerId" placeholder="Player ID" required />
+          <input id="serverId" placeholder="Server ID (ရှိရင်)" />
+          <select id="paymentMethod">
+            <option value="KBZPay">KBZPay</option>
+            <option value="WavePay">WavePay</option>
+          </select>
+          <input id="receiptFile" type="file" accept="image/*,.png,.jpg,.jpeg" />
+          <button class="btn btn-green" style="width:100%;margin-top:10px;" type="submit">Submit Order</button>
+          <p id="msg" style="font-size:13px;color:#4ade80;"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- ORDERS TAB -->
+    <div id="viewOrders" class="hidden">
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0;">Order History</h3>
+          <button class="btn btn-dark" style="padding:6px 10px;" onclick="loadOrders()">Refresh</button>
+        </div>
+        <div id="ordersList">Loading...</div>
+      </div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div id="viewAdmin" class="hidden">
+      <div class="card" id="adminLock">
+        <h3 style="margin-top:0;">Admin Login</h3>
+        <input id="adminPin" type="password" placeholder="PIN (default: 1234)" />
+        <button class="btn btn-green" style="width:100%;margin-top:10px;" onclick="unlockAdmin()">Unlock</button>
+        <p id="adminMsg" style="font-size:13px;color:#f87171;"></p>
+      </div>
+      <div class="card hidden" id="adminPanel">
+        <div class="row">
+          <h3 style="margin:0;">Orders Management</h3>
+          <button class="btn btn-dark" style="padding:6px 10px;" onclick="loadAdminOrders()">Refresh</button>
+        </div>
+        <div id="adminOrdersList">Loading...</div>
+      </div>
+    </div>
+
+    <!-- ACCOUNT TAB -->
+    <div id="viewAccount" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Account & Support</h3>
+        <p style="font-size:13px;color:var(--muted);">Supabase Backend: Connected</p>
+        <button class="btn btn-dark" style="width:100%;" onclick="openNoticeModal()">KBZPay / WavePay Payment Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTICE MODAL -->
+  <div class="modal-backdrop" id="noticeModal" onclick="if(event.target===this)closeNoticeModal()">
+    <div class="modal">
+      <h3 style="margin-top:0;">ငွေပေးချေမှု ညွှန်ကြားချက်</h3>
+      <p style="font-size:13px;color:#cbd5e1;line-height:1.6;">
+        1. KBZPay / WavePay ဖြင့် သက်ဆိုင်ရာ package ဈေးနှုန်းအတိုင်း လွှဲပါ။<br/>
+        2. Transfer slip screenshot ကို receipt နေရာမှာ တင်ပါ။<br/>
+        3. Admin စစ်ဆေးပြီး <b>completed</b> ပြောင်းပေးပါမည်။
+      </p>
+      <button class="btn btn-green" style="width:100%;" onclick="closeNoticeModal()">OK</button>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" id="navShop" onclick="switchNav('shop')">Shop</button>
+    <button class="nav-btn" id="navOrders" onclick="switchNav('orders')">Orders</button>
+    <button class="nav-btn" id="navAdmin" onclick="switchNav('admin')">Admin</button>
+    <button class="nav-btn" id="navAccount" onclick="switchNav('account')">Account</button>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://dxhcveypznieqmwxbvbg.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_iEWhlZ9VTmLatE3NAwFy3Q_w9gdqXB8";
+    const ADMIN_PIN = "1234";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    let allPackages = [];
+    let selectedGame = null;
+    let selectedRegion = "ALL";
+    let selectedPkg = null;
+    let adminUnlocked = false;
+
+    function switchNav(tab) {
+      ["shop", "orders", "admin", "account"].forEach(t => {
+        document.getElementById("view" + t[0].toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+        document.getElementById("nav" + t[0].toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+      });
+      if (tab === "orders") loadOrders();
+      if (tab === "admin" && adminUnlocked) loadAdminOrders();
+    }
+
+    function openNoticeModal() { document.getElementById("noticeModal").classList.add("open"); }
+    function closeNoticeModal() { document.getElementById("noticeModal").classList.remove("open"); }
+
+    function renderGames() {
+      const games = [...new Set(allPackages.map(p => p.game_name))];
+      const grid = document.getElementById("gamesGrid");
+      grid.innerHTML = games.map(g => {
+        const count = allPackages.filter(p => p.game_name === g).length;
+        return `<div class="game-card" onclick="selectGame('${g.replace(/'/g, "\\'")}')">
+          <div style="font-weight:800;font-size:15px;">${g}</div>
+          <div class="game-badge">${count} Packages · Instant</div>
+        </div>`;
+      }).join("") || "<p>Packages မရှိသေးပါ</p>";
+    }
+
+    function selectGame(gameName) {
+      selectedGame = gameName;
+      document.getElementById("selectedGameTitle").textContent = gameName;
+      document.getElementById("packageSection").classList.remove("hidden");
+      renderPackages();
+    }
+
+    function clearSelectedGame() {
+      selectedGame = null;
+      document.getElementById("packageSection").classList.add("hidden");
+    }
+
+    function renderPackages() {
+      const filtered = allPackages.filter(p => {
+        const matchGame = !selectedGame || p.game_name === selectedGame;
+        const matchRegion = selectedRegion === "ALL" || (p.region || "Global").toLowerCase() === selectedRegion.toLowerCase();
+        return matchGame && matchRegion;
+      });
+
+      const grid = document.getElementById("packagesGrid");
+      if (!filtered.length) {
+        grid.innerHTML = "<p style='color:var(--muted)'>Package မတွေ့ပါ</p>";
+        return;
+      }
+      selectedPkg = filtered[0];
+      grid.innerHTML = filtered.map((p, i) => `
+        <div class="pkg-card ${i === 0 ? "active" : ""}" onclick="pickPkg(${p.id}, this)">
+          <span class="instant">Instant Delivery</span>
+          <div style="font-weight:700;margin-top:6px;">${p.title}</div>
+          <div class="price">${Number(p.price_mmk).toLocaleString()} Ks</div>
+        </div>
+      `).join("");
+    }
+
+    function pickPkg(id, el) {
+      document.querySelectorAll(".pkg-card").forEach(x => x.classList.remove("active"));
+      el.classList.add("active");
+      selectedPkg = allPackages.find(p => p.id === id) || null;
+    }
+
+    document.querySelectorAll("#regionChips .chip").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#regionChips .chip").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        selectedRegion = btn.dataset.region;
+        renderPackages();
+      };
+    });
+
+    async function loadPackages() {
+      const { data, error } = await db.from("packages").select("*").order("id");
+      if (error) {
+        document.getElementById("gamesGrid").textContent = error.message;
+        return;
+      }
+      allPackages = data || [];
+      renderGames();
+    }
+
+    async function loadOrders() {
+      const { data, error } = await db.from("orders").select("*").order("id", { ascending: false }).limit(20);
+      const el = document.getElementById("ordersList");
+      if (error) { el.textContent = error.message; return; }
+      el.innerHTML = (data || []).map(o => `
+        <div class="order-item">
+          <div class="row"><b>#${o.id} · ${o.player_id}</b><span class="status ${o.status}">${o.status}</span></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${o.package_title} · ${Number(o.price_mmk || 0).toLocaleString()} Ks</div>
+        </div>
+      `).join("") || "Order မရှိသေးပါ";
+    }
+
+    function unlockAdmin() {
+      if (document.getElementById("adminPin").value.trim() !== ADMIN_PIN) {
+        document.getElementById("adminMsg").textContent = "PIN မှားနေပါတယ်။";
+        return;
+      }
+      adminUnlocked = true;
+      document.getElementById("adminLock").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+      loadAdminOrders();
+    }
+
+    async function loadAdminOrders() {
+      const { data, error } = await db.from("orders").select("*").order("id", { ascending: false }).limit(30);
+      const el = document.getElementById("adminOrdersList");
+      if (error) { el.textContent = error.message; return; }
+      el.innerHTML = (data || []).map(o => {
+        const hasReceipt = o.receipt_url && o.receipt_url.startsWith("http");
+        return `
+          <div class="order-item">
+            <div class="row"><b>#${o.id} · ${o.player_id}</b><span class="status ${o.status}">${o.status}</span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${o.package_title} · ${o.payment_method || "-"}</div>
+            ${hasReceipt ? `<div style="margin-top:6px;"><a href="${o.receipt_url}" target="_blank" style="color:#38bdf8;font-size:12px;">Receipt ကြည့်ရန်</a></div>` : ""}
+            <div class="quick-actions" style="margin-top:8px;margin-bottom:0;">
+              <button class="btn btn-green" onclick="updateStatus(${o.id}, 'completed')">Complete</button>
+              <button class="btn" style="background:#ef4444;color:#fff;" onclick="updateStatus(${o.id}, 'rejected')">Reject</button>
+            </div>
+          </div>
+        `;
+      }).join("") || "Order မရှိသေးပါ";
+    }
+
+    async function updateStatus(id, status) {
+      const { error } = await db.from("orders").update({ status }).eq("id", id);
+      if (error) { alert(error.message); return; }
+      loadAdminOrders();
+      loadOrders();
+    }
+
+    document.getElementById("orderForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("msg");
+      if (!selectedPkg) { msg.textContent = "Package ရွေးပါ။"; return; }
+
+      const file = document.getElementById("receiptFile").files[0];
+      let receiptUrl = "test://no-file-selected";
+      if (file) {
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${Date.now()}_${cleanName}`;
+        msg.textContent = "Uploading receipt...";
+        const up = await db.storage.from("receipts").upload(path, file);
+        if (up.error) { msg.textContent = up.error.message; return; }
+        receiptUrl = db.storage.from("receipts").getPublicUrl(path).data.publicUrl;
+      }
+
+      const ins = await db.from("orders").insert({
+        player_id: document.getElementById("playerId").value.trim(),
+        server_id: document.getElementById("serverId").value.trim() || null,
+        package_title: `${selectedPkg.game_name} - ${selectedPkg.title}`,
+        price_mmk: selectedPkg.price_mmk,
+        payment_method: document.getElementById("paymentMethod").value,
+        receipt_url: receiptUrl,
+        status: "pending"
+      });
+      if (ins.error) { msg.textContent = ins.error.message; return; }
+      msg.textContent = "Order တင်ပြီးပါပြီ (pending)";
+      e.target.reset();
+      loadOrders();
+    };
+
+    loadPackages();
+    loadOrders();
+  </script>
+</body>
+</html>
